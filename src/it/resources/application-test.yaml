@@ -1,0 +1,17 @@
+de:
+  flapdoodle:
+    mongodb:
+      embedded:
+        version: 8.2.2
+
+spring:
+  zipkin:
+    enabled: false
+  data:
+    mongodb:
+      host: localhost
+      port: 0
+      database: app_context
+      username: "user"
+      password: "password"
+      auto-index-creation: true

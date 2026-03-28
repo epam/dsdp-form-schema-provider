@@ -1,0 +1,11 @@
+apiVersion: v2
+description: form-schema-provider
+home: OSS-DDM
+appVersion: 1.9.10
+sources:
+  - https://github.com/epam/edp-ddm-form-schema-provider
+maintainers:
+  - name: oss-ddm
+name: form-schema-provider
+type: application
+version: 1.9.10

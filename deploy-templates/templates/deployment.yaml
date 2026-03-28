@@ -1,0 +1,191 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "form-schema-provider.name" . }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    configmap.reloader.stakater.com/reload: '{{ include "form-schema-provider.name" . }}'
+  labels:
+    {{- include "form-schema-provider.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "form-schema-provider.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: {{ .Values.global.deploymentStrategy | default "RollingUpdate" }}
+  template:
+    metadata:
+      {{- if or .Values.podAnnotations .Values.istio.sidecar.enabled }}
+      annotations:
+        {{- if .Values.istio.sidecar.enabled }}
+        sidecar.istio.io/inject: "true"
+        traffic.sidecar.istio.io/excludeOutboundPorts: '{{ include "traffic.excludeOutboundPorts" . }}'
+        {{- if .Values.istio.sidecar.requestsLimitsEnabled }}
+        {{- include "form-schema-provider.istioResources" . | nindent 8 }}
+        {{- else }}
+        inject.istio.io/templates: 'sidecar,emptyRequestsLimits'
+        {{- end }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      labels:
+        {{- include "form-schema-provider.labels" . | nindent 8 }}
+    spec:
+      {{- if .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.global.imagePullSecrets }}
+        - name: {{ . }}
+        {{- end }}
+      {{- else if .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.image.pullSecrets }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "form-schema-provider.serviceAccountName" . }}
+      {{- end }}
+      initContainers:
+        - name: dbchecker
+          image: "{{ .Values.global.imageRegistry | default "docker.io" }}/{{ .Values.dbchecker.image.repository }}:{{ .Values.dbchecker.image.tag }}"
+          imagePullPolicy: {{ .Values.dbchecker.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.dbchecker.securityContext | nindent 12 }}
+          command:
+            - sh
+            - -c
+            - |
+              echo 'Waiting for Database to become ready...'
+
+              # Ensure environment variables are set
+              if [ -z "$MONGODB_HOST" ] || [ -z "$MONGODB_PORT" ]; then
+                echo "ERROR: MONGODB_HOST or MONGODB_PORT are not set properly."
+                exit 1
+              fi
+
+              until printf "." && nc -z -w 2 "$MONGODB_HOST" "$MONGODB_PORT"; do
+                  sleep 2;
+              done;
+
+              echo 'Database OK ✓'
+          resources:
+            {{- toYaml .Values.dbchecker.resources | nindent 12 }}
+          env:
+            - name: MONGODB_HOST
+              {{- if .Values.mongodb.host }}
+              value: {{ .Values.mongodb.host }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mongodb.integrationSecretName }}
+                  key: address
+              {{- end }}
+            - name: MONGODB_PORT
+              {{- if .Values.mongodb.port }}
+              value: {{ .Values.mongodb.port | squote }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mongodb.integrationSecretName }}
+                  key: port
+              {{- end }}
+      {{- with .Values.extraInitContainers }}
+        {{- tpl . $ | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "form-schema-provider.name" . }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.container.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+              name: api
+          {{- with .Values.container.livenessProbe }}
+          livenessProbe:
+            {{- tpl . $ | nindent 12 }}
+          {{- end }}
+          {{- with .Values.container.readinessProbe }}
+          readinessProbe:
+            {{- tpl . $ | nindent 12 }}
+          {{- end }}
+          {{- with .Values.container.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- with .Values.container.extraVolumeMounts }}
+              {{- tpl . $ | nindent 12 }}
+            {{- end }}
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+          env:
+            {{- with .Values.container.extraEnvVars }}
+              {{- tpl . $ | nindent 12 }}
+            {{- end }}
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mongodb.integrationSecretName }}
+                  key: host
+            - name: DB_NAME
+              value: {{ include "database.name" . }}
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: formSchemaProviderSvcName
+                  name: {{ .Values.mongodb.appSecretName }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: formSchemaProviderSvcPass
+                  name: {{ .Values.mongodb.appSecretName }}
+            - name: SENTINEL_HOST
+              {{- if .Values.sentinel.host }}
+              value: {{ .Values.sentinel.host }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sentinel.secretName }}
+                  key: address
+              {{- end }}
+            - name: SENTINEL_PORT
+              {{- if .Values.sentinel.port }}
+              value: {{ .Values.sentinel.port | squote }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sentinel.secretName }}
+                  key: sentinel_port
+              {{- end }}
+            - name: SENTINEL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sentinel.secretName }}
+                  key: password
+            - name: SPRING_CLOUD_BOOTSTRAP_ENABLED
+              value: 'true'
+      dnsPolicy: {{ .Values.dnsPolicy }}
+      schedulerName: {{ .Values.schedulerName }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- end }}
+      volumes:
+        {{- with .Values.container.extraVolumes }}
+          {{- tpl . $ | nindent 8 }}
+        {{- end }}
+        - name: config
+          configMap:
+            name: {{ include "form-schema-provider.name" . }}

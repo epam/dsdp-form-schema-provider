@@ -1,0 +1,45 @@
+services:
+  mongodb:
+    image: mongo:8.2
+    container_name: app-context-mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin
+      MONGO_INITDB_DATABASE: app_context
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "mongodb://admin:admin@localhost:27017/admin", "--eval", "db.runCommand({ ping: 1 })"]
+      interval: 25s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks:
+      - registry-network
+
+  form-schema-provider:
+    build: .
+    container_name: form-schema-provider
+    user: root
+    ports:
+      - "7070:7070"
+      - "5005:5005"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin@mongodb:27017/app_context?authSource=admin
+      JAVA_OPTS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 -Dspring.profiles.active=local"
+    networks:
+      - registry-network
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  registry-network:
+    driver: bridge
