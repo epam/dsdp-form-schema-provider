@@ -33,7 +33,7 @@
     <springdoc.openapi.ui.version>2.8.15</springdoc.openapi.ui.version>
     <commons-compress.version>1.26.1</commons-compress.version>
     <json-path.version>2.9.0</json-path.version>
-    <json-smart.version>2.5.1</json-smart.version>
+    <json-smart.version>2.5.2</json-smart.version>
     <embedded-redis.version>0.7.1</embedded-redis.version>
     <flapdoodle.embed.mongo.version>4.22.0</flapdoodle.embed.mongo.version>
 
