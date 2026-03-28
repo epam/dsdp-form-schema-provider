@@ -1,0 +1,129 @@
+dnsWildcard: ""
+clusterName: ""
+
+global:
+  deploymentMode: null
+  deploymentStrategy: Recreate
+  imagePullSecrets: []
+
+image:
+  pullPolicy: Always
+  pullSecrets:
+    - regcred
+  repository: form-schema-provider
+  tag: latest
+
+config:
+  tracing:
+    samplingProbability: 0.1
+
+container:
+  extraEnvVars: ""
+  extraVolumes: ""
+  extraVolumeMounts: ""
+  livenessProbe: |
+    httpGet:
+      path: /actuator/health/liveness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 1
+    initialDelaySeconds: 180
+    periodSeconds: 20
+    successThreshold: 1
+    timeoutSeconds: 5
+  port: 8080
+  readinessProbe: |
+    httpGet:
+      path: /actuator/health/readiness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 30
+    initialDelaySeconds: 25
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+  resources:
+    limits: {}
+    requests: {}
+  securityContext: {}
+
+dbchecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+dnsPolicy: ClusterFirst
+
+extraTrafficExcludeOutboundPorts: "6379,26379,26380,6380"
+
+ingress:
+  enabled: true
+  ingressClassName: ""
+
+istio:
+  sidecar:
+    enabled: true
+    requestsLimitsEnabled: true
+    resources:
+      limits: {}
+      requests: {}
+
+keycloak:
+  certificatesEndpoint: /protocol/openid-connect/certs
+  url: ""
+  realms:
+    admin: admin
+    mygov-biz: mygov-biz-portal
+
+nodeSelector: {}
+
+podSecurityContext: {}
+
+replicas: 1
+
+schedulerName: default-scheduler
+
+sentinel:
+  host: ""  # by default host taken from secret key - address, will be used if set
+  port: ""  # by default host taken from secret key - port, will be used if set
+  secretName: redis-auth  # secret name for integration with Sentinel
+  ssl: {}
+
+service:
+  port: 8080
+
+serviceAccount:
+  create: true
+
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  scrapePath: /actuator/prometheus
+
+terminationGracePeriodSeconds: 30
+
+otelExporter:
+  endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+mongodb:
+  autoIndexCreation: true
+  database: "form_schema_provider"
+  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
+  databaseOverride: ""
+  integrationSecretName: "mongodb-connection-details"
+  appSecretName: "mongodb-app-secrets"
+  replicaset:
+    enabled: false
+  ssl:
+    enabled: false

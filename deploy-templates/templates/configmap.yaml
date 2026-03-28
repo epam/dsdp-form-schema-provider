@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "form-schema-provider.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "form-schema-provider.labels" . | nindent 4 }}
+data:
+  application.yml: |-
+    spring:
+      data:
+        mongodb:
+          host: ${DB_HOST}
+          database: ${DB_NAME}
+          username: ${DB_USERNAME}
+          password: ${DB_PASSWORD}
+          authentication-database: ${DB_NAME}
+          {{- if .Values.mongodb.replicaset.enabled }}
+          replica-set-name: ${DB_RS_NAME}
+          {{- end }}
+          {{- if .Values.mongodb.ssl.enabled }}
+          ssl:
+            bundle: mongodb
+            enabled: true
+          {{- end }}
+      {{- if .Values.mongodb.ssl.enabled }}
+      ssl:
+        bundle:
+          pem:
+            mongodb:
+              truststore:
+                certificate: ${DB_SSL_CA_PATH}
+              keystore:
+                certificate: ${DB_SSL_CERT_PATH}
+                private-key: ${DB_SSL_KEY_PATH}
+      {{- end }}
+    
+    server.max-http-request-header-size: 32KB
+    {{- if eq .Values.global.deploymentMode "development" }}
+    management:
+      endpoints:
+        web:
+         exposure:
+           include: '*'
+      tracing:
+        sampling:
+          probability: 1.0
+    {{- else }}
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: 'health, prometheus, prometheus-text'
+      tracing:
+        sampling:
+          probability: {{ .Values.config.tracing.samplingProbability }}
+    {{- end }}
+      otlp:
+        tracing:
+          endpoint: {{ .Values.otelExporter.endpoint }}

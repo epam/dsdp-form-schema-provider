@@ -1,0 +1,33 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 30MB
+  jackson:
+    deserialization:
+      fail-on-missing-creator-properties: true
+      fail-on-null-creator-properties: true
+  data:
+    mongodb:
+      host: localhost
+      port: 27017
+      database: form_schema_provider
+      username: admin
+      password: admin
+      auto-index-creation: true
+
+server:
+  port: 7070
+
+logging:
+  level:
+    root: INFO
+    org.zalando.logbook: TRACE
+platform:
+  security:
+    enabled: true
+    whitelist:
+      - /openapi
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /actuator/**
