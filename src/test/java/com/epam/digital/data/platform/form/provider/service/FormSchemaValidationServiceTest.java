@@ -24,12 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.epam.digital.data.platform.form.provider.dto.ValidationError;
 import com.epam.digital.data.platform.form.provider.exception.FormSchemaValidationException;
 import com.epam.digital.data.platform.form.provider.service.impl.FormSchemaValidationServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion.VersionFlag;
 import java.util.Map;
+
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import lombok.SneakyThrows;
 import org.assertj.core.api.Assertions;
 import org.hamcrest.collection.IsMapWithSize;
@@ -41,6 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ClassRelativeResourceLoader;
 import org.springframework.core.io.ResourceLoader;
+import tools.jackson.databind.json.JsonMapper;
 import util.TestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,7 +54,7 @@ class FormSchemaValidationServiceTest {
   @BeforeEach
   public void setUp() {
     this.formSchemaValidationService = new FormSchemaValidationServiceImpl(testJsonSchema(),
-        new ObjectMapper());
+        JsonMapper.builder().build());
   }
 
   @ParameterizedTest
@@ -80,8 +80,22 @@ class FormSchemaValidationServiceTest {
   void shouldBeValidationErrorsOnMissedRequiredProperties() {
     var expectedErrors = Map.of("name", ValidationError.builder()
         .path("name")
-        .massage("$.name: is missing but it is required").build());
+        .massage("required property 'name' not found").build());
     var formData = TestUtils.getContent("missed-required-properties-form.json");
+
+    var validationErrors = formSchemaValidationService.validate(formData);
+
+    assertThat(validationErrors, is(IsMapWithSize.aMapWithSize(1)));
+    assertEquals(expectedErrors, validationErrors);
+  }
+
+  @Test
+  void shouldBeValidationErrorOnInvalidEnumValue() {
+    var expectedErrors = Map.of("display", ValidationError.builder()
+        .path("display")
+        .massage("does not have a value in the enumeration [\"form\"]")
+        .build());
+    var formData = TestUtils.getContent("invalid-enum-value-form.json");
 
     var validationErrors = formSchemaValidationService.validate(formData);
 
@@ -101,13 +115,10 @@ class FormSchemaValidationServiceTest {
   }
 
   @SneakyThrows
-  public JsonSchema testJsonSchema() {
+  public Schema testJsonSchema() {
     var resource = resourceLoader.getResource(FORMS_JSON_SCHEMA);
-    var factory = JsonSchemaFactory
-        .builder(JsonSchemaFactory.getInstance(VersionFlag.V4))
-        .objectMapper(new JsonMapper())
-        .build();
+    var registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_4);
 
-    return factory.getSchema(resource.getInputStream());
+    return registry.getSchema(resource.getInputStream());
   }
 }

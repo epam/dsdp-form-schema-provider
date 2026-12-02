@@ -16,15 +16,6 @@
 
 package com.epam.digital.data.platform.form.provider.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import com.epam.digital.data.platform.form.provider.dto.ValidationError;
 import com.epam.digital.data.platform.form.provider.entity.FormSchema;
 import com.epam.digital.data.platform.form.provider.exception.FormDataRepositoryCommunicationException;
@@ -32,8 +23,6 @@ import com.epam.digital.data.platform.form.provider.exception.FormSchemaDataExce
 import com.epam.digital.data.platform.form.provider.exception.FormSchemaValidationException;
 import com.epam.digital.data.platform.form.provider.repository.FormRepository;
 import com.epam.digital.data.platform.form.provider.service.impl.FormSchemaProviderServiceImpl;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import net.minidev.json.JSONObject;
 import net.minidev.json.JSONValue;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,11 +33,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 import util.TestUtils;
-
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FormSchemaProviderServiceTest {
@@ -59,18 +57,18 @@ class FormSchemaProviderServiceTest {
   @Mock
   FormSchemaValidationService formSchemaValidationService;
 
-  ObjectMapper objectMapper = new ObjectMapper();
+  JsonMapper jsonMapper = JsonMapper.builder().build();
 
   FormSchemaProviderService formSchemaProviderService;
 
   @BeforeEach
   void init() {
     this.formSchemaProviderService =
-        new FormSchemaProviderServiceImpl(formSchemaValidationService, repository, objectMapper);
+        new FormSchemaProviderServiceImpl(formSchemaValidationService, repository, jsonMapper);
   }
 
   @Test
-  void validSaveForm() throws JsonProcessingException {
+  void validSaveForm() {
     var form = TestUtils.getContent("valid-form-put.json");
 
     formSchemaProviderService.saveForm(form);
@@ -79,8 +77,8 @@ class FormSchemaProviderServiceTest {
     verify(repository).save(captor.capture());
     var capturedForm = captor.getValue();
     assertThat(capturedForm.getId()).isEqualTo("citizen-shared-officer-sign-app");
-    assertThat(objectMapper.readTree(capturedForm.getFormData()))
-        .isEqualTo(objectMapper.readTree(TestUtils.getContent("valid-form.json")));
+    assertThat(jsonMapper.readTree(capturedForm.getFormData()))
+        .isEqualTo(jsonMapper.readTree(TestUtils.getContent("valid-form.json")));
     assertThat(capturedForm.getType()).isEqualTo("form");
     assertThat(capturedForm.getTitle()).isEqualTo("Підписати документи");
     assertThat(capturedForm.getShowOnCardList()).isFalse();
@@ -88,7 +86,7 @@ class FormSchemaProviderServiceTest {
   }
 
   @Test
-  void validSaveFormCard() throws JsonProcessingException {
+  void validSaveFormCard() {
     var form = TestUtils.getContent("valid-card.json");
 
     formSchemaProviderService.saveForm(form);
@@ -97,8 +95,8 @@ class FormSchemaProviderServiceTest {
     verify(repository).save(captor.capture());
     var capturedForm = captor.getValue();
     assertThat(capturedForm.getId()).isEqualTo("show-entity");
-    assertThat(objectMapper.readTree(capturedForm.getFormData()))
-            .isEqualTo(objectMapper.readTree(TestUtils.getContent("valid-card.json")));
+    assertThat(jsonMapper.readTree(capturedForm.getFormData()))
+            .isEqualTo(jsonMapper.readTree(TestUtils.getContent("valid-card.json")));
     assertThat(capturedForm.getType()).isEqualTo("card");
     assertThat(capturedForm.getTitle()).isEqualTo("show-entity");
     assertThat(capturedForm.getShowOnCardList()).isTrue();
@@ -169,7 +167,7 @@ class FormSchemaProviderServiceTest {
   }
 
   @Test
-  void validUpdateForm() throws JsonProcessingException {
+  void validUpdateForm() {
     var form = (JSONObject) JSONValue.parse(TestUtils.getContent("valid-form-put.json"));
     when(repository.existsById("citizen-shared-officer-sign-app")).thenReturn(true);
 
@@ -179,8 +177,8 @@ class FormSchemaProviderServiceTest {
     verify(repository).save(captor.capture());
     var capturedForm = captor.getValue();
     assertThat(capturedForm.getId()).isEqualTo("citizen-shared-officer-sign-app");
-    assertThat(objectMapper.readTree(capturedForm.getFormData()))
-            .isEqualTo(objectMapper.readTree(TestUtils.getContent("valid-form.json")));
+    assertThat(jsonMapper.readTree(capturedForm.getFormData()))
+            .isEqualTo(jsonMapper.readTree(TestUtils.getContent("valid-form.json")));
     assertThat(capturedForm.getType()).isEqualTo("form");
     assertThat(capturedForm.getTitle()).isEqualTo("Підписати документи");
     assertThat(capturedForm.getShowOnCardList()).isFalse();
@@ -230,18 +228,124 @@ class FormSchemaProviderServiceTest {
   @Test
   void validDeleteFormByKey() {
     var key = "test-key";
+    when(repository.deleteFormSchemaById(key)).thenReturn(1L);
+
     formSchemaProviderService.deleteFormByKey(key);
 
-    verify(repository).deleteById(key);
+    verify(repository).deleteFormSchemaById(key);
+  }
+
+  @Test
+  void deleteFormByKeyShouldThrowFormSchemaDataExceptionWhenNotFound() {
+    var key = "test-key";
+    when(repository.deleteFormSchemaById(key)).thenReturn(0L);
+
+    var exception = assertThrows(FormSchemaDataException.class,
+        () -> formSchemaProviderService.deleteFormByKey(key));
+
+    assertThat(exception.getMessage()).isEqualTo(
+        String.format("The UI form scheme for the specified key '%s' is missing.", key));
   }
 
   @Test
   void deleteFormByKeyShouldThrowFormDataRepositoryCommunicationException() {
-    doThrow(new RuntimeException()).when(repository).deleteById("key");
+    doThrow(new RuntimeException()).when(repository).deleteFormSchemaById("key");
 
     var exception = assertThrows(FormDataRepositoryCommunicationException.class,
         () -> formSchemaProviderService.deleteFormByKey("KEY"));
 
     assertThat(exception.getMessage()).isEqualTo("Error during storage invocation");
+  }
+
+  @Test
+  void deleteFormByKeyShouldLowercaseKeyBeforeDeletion() {
+    when(repository.deleteFormSchemaById("test-key")).thenReturn(1L);
+
+    formSchemaProviderService.deleteFormByKey("TEST-KEY");
+
+    verify(repository).deleteFormSchemaById("test-key");
+  }
+
+  @Test
+  void getFormByKeyShouldLowercaseKeyBeforeLookup() {
+    var form = (JSONObject) JSONValue.parse(TestUtils.getContent("valid-form.json"));
+    var formName = form.getAsString("name");
+    var formSchema = FormSchema.builder().id(formName).formData(form.toJSONString()).build();
+    when(repository.findById(formName)).thenReturn(Optional.of(formSchema));
+
+    formSchemaProviderService.getFormByKey(formName.toUpperCase());
+
+    verify(repository).findById(formName);
+  }
+
+  @Test
+  void saveShouldThrowFormSchemaDataExceptionWhenJsonIsInvalid() {
+    when(formSchemaValidationService.validate(any())).thenReturn(Collections.emptyMap());
+
+    assertThrows(FormSchemaDataException.class,
+        () -> formSchemaProviderService.saveForm("not valid json"));
+
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  void saveFormShouldPersistIconAndDescription() {
+    var form = """
+        {"name":"my-form","type":"form","title":"My Form",
+         "icon":"fa-check","description":"some description",
+         "roles":[],"showOnCardList":false}
+        """;
+
+    formSchemaProviderService.saveForm(form);
+
+    var captor = ArgumentCaptor.forClass(FormSchema.class);
+    verify(repository).save(captor.capture());
+    var capturedForm = captor.getValue();
+    assertThat(capturedForm.getIcon()).isEqualTo("fa-check");
+    assertThat(capturedForm.getDescription()).isEqualTo("some description");
+  }
+
+  @Test
+  void saveFormShouldPersistNullIconAndDescriptionWhenAbsent() {
+    var form = """
+        {"name":"my-form","type":"form","title":"My Form",
+         "roles":[],"showOnCardList":false}
+        """;
+
+    formSchemaProviderService.saveForm(form);
+
+    var captor = ArgumentCaptor.forClass(FormSchema.class);
+    verify(repository).save(captor.capture());
+    var capturedForm = captor.getValue();
+    assertThat(capturedForm.getIcon()).isNull();
+    assertThat(capturedForm.getDescription()).isNull();
+  }
+
+  @Test
+  void updateFormShouldThrowFormSchemaValidationExceptionWhenValidationFails() {
+    var form = (JSONObject) JSONValue.parse(TestUtils.getContent("valid-form.json"));
+    var formName = form.getAsString("name");
+    var errors = Map.of("name", ValidationError.builder()
+        .massage("name: is missing but it is required")
+        .path("name").build());
+    when(formSchemaValidationService.validate(any())).thenReturn(errors);
+
+    var exception = assertThrows(FormSchemaValidationException.class,
+        () -> formSchemaProviderService.updateForm(formName, form.toJSONString()));
+
+    assertThat(exception.getMessage()).isEqualTo("Form Schema is not valid.");
+    assertThat(exception.getValidationErrors()).isEqualTo(errors);
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  void updateFormShouldThrowFormDataRepositoryCommunicationException() {
+    var form = (JSONObject) JSONValue.parse(TestUtils.getContent("valid-form.json"));
+    var formName = form.getAsString("name");
+    when(repository.existsById(formName)).thenReturn(true);
+    when(repository.save(any())).thenThrow(new RuntimeException());
+
+    assertThrows(FormDataRepositoryCommunicationException.class,
+        () -> formSchemaProviderService.updateForm(formName, form.toJSONString()));
   }
 }

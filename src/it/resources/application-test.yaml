@@ -1,3 +1,6 @@
+logging:
+  config: classpath:log4j2-local-console.xml
+
 de:
   flapdoodle:
     mongodb:
@@ -5,13 +8,11 @@ de:
         version: 8.2.2
 
 spring:
-  zipkin:
-    enabled: false
-  data:
-    mongodb:
-      host: localhost
-      port: 0
-      database: app_context
-      username: "user"
-      password: "password"
+  mongodb:
+    host: localhost
+    port: 0
+    database: app_context
+    username: "user"
+    password: "password"
+    data:
       auto-index-creation: true

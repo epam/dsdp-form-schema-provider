@@ -18,17 +18,17 @@ package com.epam.digital.data.platform.form.provider.controller;
 
 import com.epam.digital.data.platform.form.provider.dto.FormMetaDto;
 import com.epam.digital.data.platform.form.provider.service.CardsService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import net.minidev.json.JSONObject;
 import net.minidev.json.JSONValue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.json.JsonMapper;
 import util.TestUtils;
-
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -45,10 +45,10 @@ class CardsControllerTest {
   @Autowired
   private MockMvc mockMvc;
 
-  @MockBean
+  @MockitoBean
   private CardsService cardsService;
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
+  private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
   @Test
   @SneakyThrows
@@ -77,6 +77,6 @@ class CardsControllerTest {
             .andExpectAll(
                     status().isOk(),
                     content().contentType(MediaType.APPLICATION_JSON),
-                    content().json(objectMapper.writeValueAsString(cardsMetaList)));
+                    content().json(jsonMapper.writeValueAsString(cardsMetaList)));
   }
 }

@@ -1,11 +1,11 @@
 apiVersion: v2
 description: form-schema-provider
-home: OSS-DDM
+home: https://github.com/epam/dsdp-form-schema-provider
 appVersion: 1.9.10
 sources:
-  - https://github.com/epam/edp-ddm-form-schema-provider
+  - https://github.com/epam/dsdp-form-schema-provider
 maintainers:
-  - name: oss-ddm
+  - name: DEV Team
 name: form-schema-provider
 type: application
 version: 1.9.10

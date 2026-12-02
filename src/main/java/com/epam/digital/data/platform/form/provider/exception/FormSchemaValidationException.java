@@ -24,7 +24,9 @@ import java.util.Map;
 import java.util.Objects;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
 public class FormSchemaValidationException extends RuntimeException {
 

@@ -39,4 +39,6 @@ public class FormSchema {
   private Boolean showOnCardList;
   private String title;
   private String formData;
+  private String icon;
+  private String description;
 }

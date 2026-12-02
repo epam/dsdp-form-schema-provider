@@ -8,21 +8,20 @@ metadata:
 data:
   application.yml: |-
     spring:
-      data:
-        mongodb:
-          host: ${DB_HOST}
-          database: ${DB_NAME}
-          username: ${DB_USERNAME}
-          password: ${DB_PASSWORD}
-          authentication-database: ${DB_NAME}
-          {{- if .Values.mongodb.replicaset.enabled }}
-          replica-set-name: ${DB_RS_NAME}
-          {{- end }}
-          {{- if .Values.mongodb.ssl.enabled }}
-          ssl:
-            bundle: mongodb
-            enabled: true
-          {{- end }}
+      mongodb:
+        host: ${DB_HOST}
+        database: ${DB_NAME}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+        authentication-database: ${DB_NAME}
+        {{- if .Values.mongodb.replicaset.enabled }}
+        replica-set-name: ${DB_RS_NAME}
+        {{- end }}
+        {{- if .Values.mongodb.ssl.enabled }}
+        ssl:
+          bundle: mongodb
+          enabled: true
+        {{- end }}
       {{- if .Values.mongodb.ssl.enabled }}
       ssl:
         bundle:
@@ -41,7 +40,12 @@ data:
       endpoints:
         web:
          exposure:
-           include: '*'
+           include: "*"
+      endpoint:
+        health:
+          show-details: always
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: 1.0
@@ -50,11 +54,27 @@ data:
       endpoints:
         web:
           exposure:
-            include: 'health, prometheus, prometheus-text'
+            include: 'health, prometheus'
+      endpoint:
+        health:
+          show-details: when-authorized
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: {{ .Values.config.tracing.samplingProbability }}
     {{- end }}
-      otlp:
+    {{- if .Values.jaegerTracing.enabled }}
+      opentelemetry:
+        enabled: true
         tracing:
-          endpoint: {{ .Values.otelExporter.endpoint }}
+          export:
+            otlp:
+              endpoint: {{ .Values.otelExporter.endpoint }}
+    {{- end }}
+
+    springdoc:
+      api-docs:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}
+      swagger-ui:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}

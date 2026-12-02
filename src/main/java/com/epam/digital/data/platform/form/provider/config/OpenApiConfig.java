@@ -44,7 +44,6 @@ public class OpenApiConfig {
             .name(TOKEN_NAME)
     );
     return new OpenAPI()
-        .openapi("3.0.3")
         .info(new Info().title("UI form schemes providing service")
             .description("This document describes REST API of 'UI form schemes providing service'")
             .version("1.0"))

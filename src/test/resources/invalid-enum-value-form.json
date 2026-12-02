@@ -1,0 +1,8 @@
+{
+  "display": "test",
+  "name": "sample-form",
+  "title": "Sample form title",
+  "path": "sample-path",
+  "type": "form",
+  "components": []
+}

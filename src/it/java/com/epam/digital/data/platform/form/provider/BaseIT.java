@@ -17,15 +17,12 @@
 package com.epam.digital.data.platform.form.provider;
 
 import com.epam.digital.data.platform.form.provider.repository.FormRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import lombok.SneakyThrows;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +30,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.util.ResourceUtils;
+import tools.jackson.databind.json.JsonMapper;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 @AutoConfigureMockMvc
 @ActiveProfiles({"test"})
@@ -44,7 +44,7 @@ public abstract class BaseIT {
   @Autowired
   protected MockMvc mockMvc;
   @Autowired
-  protected ObjectMapper objectMapper;
+  protected JsonMapper jsonMapper;
   @Autowired
   protected FormRepository repository;
 
@@ -58,7 +58,7 @@ public abstract class BaseIT {
         .andReturn()
         .getResponse()
         .getContentAsString(StandardCharsets.UTF_8);
-    return objectMapper.readValue(json, tClass);
+    return jsonMapper.readValue(json, tClass);
   }
 
   @SneakyThrows

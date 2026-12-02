@@ -8,7 +8,7 @@ This service provides API for storing and retrieving form schemas using Redis st
 
 #### Prerequisites
 
-1. Installed [Java OpenJDK 11](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
+1. Installed [Java OpenJDK 21](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
    and [Docker](https://www.docker.com/).
 2. Maven is configured to use Nexus repository with all needed dependencies.
 

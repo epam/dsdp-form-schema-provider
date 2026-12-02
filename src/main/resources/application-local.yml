@@ -7,19 +7,20 @@ spring:
     deserialization:
       fail-on-missing-creator-properties: true
       fail-on-null-creator-properties: true
-  data:
-    mongodb:
-      host: localhost
-      port: 27017
-      database: form_schema_provider
-      username: admin
-      password: admin
+  mongodb:
+    host: localhost
+    port: 27017
+    database: form_schema_provider
+    username: admin
+    password: admin
+    data:
       auto-index-creation: true
 
 server:
   port: 7070
 
 logging:
+  config: classpath:log4j2-local-console.xml
   level:
     root: INFO
     org.zalando.logbook: TRACE

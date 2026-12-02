@@ -16,31 +16,35 @@
 
 package com.epam.digital.data.platform.form.provider.exception;
 
+import com.epam.digital.data.platform.form.provider.controller.FormController;
+import com.epam.digital.data.platform.form.provider.service.impl.FormSchemaProviderServiceImpl;
+import com.epam.digital.data.platform.form.provider.util.Header;
+import lombok.SneakyThrows;
+import net.minidev.json.JSONObject;
+import net.minidev.json.JSONValue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import util.TestUtils;
+
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.epam.digital.data.platform.form.provider.controller.FormController;
-import com.epam.digital.data.platform.form.provider.service.impl.FormSchemaProviderServiceImpl;
-import lombok.SneakyThrows;
-import net.minidev.json.JSONObject;
-import net.minidev.json.JSONValue;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.web.servlet.MockMvc;
-import util.TestUtils;
 
 @WebMvcTest
 @ContextConfiguration(
@@ -50,12 +54,18 @@ import util.TestUtils;
 class ApplicationExceptionHandlerTest {
 
   static final String BASE_URL = "/api/forms";
+  static final String TRACE_ID = "1";
 
   @Autowired
   MockMvc mockMvc;
 
-  @MockBean
+  @MockitoBean
   FormSchemaProviderServiceImpl formSchemaProviderService;
+
+  @BeforeEach
+  void setUp() {
+    MDC.put(Header.TRACE_ID.getHeaderName(), TRACE_ID);
+  }
 
   @Test
   @SneakyThrows
@@ -69,7 +79,10 @@ class ApplicationExceptionHandlerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isInternalServerError())
         .andExpectAll(
+            jsonPath("$.traceId").value(is(TRACE_ID)),
             jsonPath("$.code").value(is("RUNTIME_ERROR")),
+            jsonPath("$.message").value(is("Internal Server Error")),
+            jsonPath("$.messageKey").value(is("500")),
             jsonPath("$.statusDetails").doesNotExist());
   }
 
@@ -80,11 +93,12 @@ class ApplicationExceptionHandlerTest {
 
     mockMvc.perform(get(BASE_URL + "/{key}", "test-key"))
         .andExpect(status().isNotFound())
-        .andExpect(response -> assertTrue(
-            response.getResolvedException() instanceof FormSchemaDataException))
-        .andExpect(
-            jsonPath("$.code").value(is("FORM_SCHEMA_NOT_FOUND"))
-        );
+        .andExpect(response ->
+            assertInstanceOf(FormSchemaDataException.class, response.getResolvedException()))
+        .andExpectAll(
+            jsonPath("$.traceId").value(is(TRACE_ID)),
+            jsonPath("$.code").value(is("FORM_SCHEMA_NOT_FOUND")),
+            jsonPath("$.details").value(is("ERROR")));
   }
 
   @Test
@@ -95,9 +109,11 @@ class ApplicationExceptionHandlerTest {
     mockMvc.perform(get(BASE_URL + "/key", "test-key"))
         .andExpectAll(
             status().isForbidden(),
-            jsonPath("$.code").value(is("FORBIDDEN_OPERATION")));
+            jsonPath("$.traceId").value(is(TRACE_ID)),
+            jsonPath("$.code").value(is("FORBIDDEN_OPERATION")),
+            jsonPath("$.message").value(is("Forbidden")),
+            jsonPath("$.messageKey").value(is("403")));
   }
-
 
   @Test
   @SneakyThrows
@@ -108,6 +124,7 @@ class ApplicationExceptionHandlerTest {
     mockMvc.perform(get(BASE_URL + "/key", "test-key"))
         .andExpectAll(
             status().isInternalServerError(),
+            jsonPath("$.traceId").value(is(TRACE_ID)),
             jsonPath("$.code").value(is("RUNTIME_ERROR")));
   }
 
@@ -122,7 +139,25 @@ class ApplicationExceptionHandlerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .accept(MediaType.APPLICATION_JSON))
         .andExpectAll(
-            status().isUnprocessableEntity(),
+            status().isUnprocessableContent(),
+            jsonPath("$.traceId").value(is(TRACE_ID)),
             jsonPath("$.code").value(is("FORM_VALIDATION_EXCEPTION")));
+  }
+
+  @Test
+  @SneakyThrows
+  void shouldReturnMethodNotAllowedException() {
+    var form = (JSONObject) JSONValue.parse(TestUtils.getContent("valid-form.json"));
+    doThrow(FormSchemaValidationException.class).when(formSchemaProviderService).saveForm(any());
+
+    mockMvc.perform(patch(BASE_URL)
+            .content(form.toJSONString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpectAll(
+            status().isMethodNotAllowed(),
+            jsonPath("$.traceId").value(is(TRACE_ID)),
+            jsonPath("$.code").value(is("METHOD_NOT_ALLOWED")),
+            jsonPath("$.message").value(is("Method Not Allowed")));
   }
 }

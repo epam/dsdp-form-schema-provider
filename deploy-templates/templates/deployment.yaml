@@ -21,6 +21,8 @@ spec:
         {{- if .Values.istio.sidecar.enabled }}
         sidecar.istio.io/inject: "true"
         traffic.sidecar.istio.io/excludeOutboundPorts: '{{ include "traffic.excludeOutboundPorts" . }}'
+        sidecar.istio.io/logLevel: {{ .Values.logLevel | default "info" | lower | quote }}
+        sidecar.istio.io/agentLogLevel: {{ printf "all:%s" (.Values.logLevel | default "info" | lower) | quote }}
         {{- if .Values.istio.sidecar.requestsLimitsEnabled }}
         {{- include "form-schema-provider.istioResources" . | nindent 8 }}
         {{- else }}
@@ -49,55 +51,12 @@ spec:
       serviceAccountName: {{ include "form-schema-provider.serviceAccountName" . }}
       {{- end }}
       initContainers:
-        - name: dbchecker
-          image: "{{ .Values.global.imageRegistry | default "docker.io" }}/{{ .Values.dbchecker.image.repository }}:{{ .Values.dbchecker.image.tag }}"
-          imagePullPolicy: {{ .Values.dbchecker.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.dbchecker.securityContext | nindent 12 }}
-          command:
-            - sh
-            - -c
-            - |
-              echo 'Waiting for Database to become ready...'
-
-              # Ensure environment variables are set
-              if [ -z "$MONGODB_HOST" ] || [ -z "$MONGODB_PORT" ]; then
-                echo "ERROR: MONGODB_HOST or MONGODB_PORT are not set properly."
-                exit 1
-              fi
-
-              until printf "." && nc -z -w 2 "$MONGODB_HOST" "$MONGODB_PORT"; do
-                  sleep 2;
-              done;
-
-              echo 'Database OK ✓'
-          resources:
-            {{- toYaml .Values.dbchecker.resources | nindent 12 }}
-          env:
-            - name: MONGODB_HOST
-              {{- if .Values.mongodb.host }}
-              value: {{ .Values.mongodb.host }}
-              {{- else }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.mongodb.integrationSecretName }}
-                  key: address
-              {{- end }}
-            - name: MONGODB_PORT
-              {{- if .Values.mongodb.port }}
-              value: {{ .Values.mongodb.port | squote }}
-              {{- else }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.mongodb.integrationSecretName }}
-                  key: port
-              {{- end }}
       {{- with .Values.extraInitContainers }}
         {{- tpl . $ | nindent 8 }}
       {{- end }}
       containers:
         - name: {{ include "form-schema-provider.name" . }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.container.securityContext }}
           securityContext:
@@ -119,6 +78,11 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
+            {{- if .Values.mongodb.ssl.enabled }}
+            - name: mongodb-ssl
+              mountPath: {{ .Values.mongodb.ssl.mountPath | quote }}
+              readOnly: true
+            {{- end }}
             {{- with .Values.container.extraVolumeMounts }}
               {{- tpl . $ | nindent 12 }}
             {{- end }}
@@ -128,6 +92,16 @@ spec:
           env:
             {{- with .Values.container.extraEnvVars }}
               {{- tpl . $ | nindent 12 }}
+            {{- end }}
+            {{- if .Values.logLevel }}
+            {{- if has (.Values.logLevel | lower) (list "warn" "error") }}
+            - name: SPRING_MAIN_BANNER_MODE
+              value: 'off'
+            - name: OTEL_JAVAAGENT_LOGGING
+              value: application
+            {{- end }}
+            - name: LOGGING_LEVEL_ROOT
+              value: {{ .Values.logLevel | upper | quote }}
             {{- end }}
             - name: DB_HOST
               valueFrom:
@@ -146,6 +120,14 @@ spec:
                 secretKeyRef:
                   key: formSchemaProviderSvcPass
                   name: {{ .Values.mongodb.appSecretName }}
+            {{- if .Values.mongodb.ssl.enabled }}
+            - name: DB_SSL_CA_PATH
+              value: {{ printf "%s/ca.crt" .Values.mongodb.ssl.mountPath | quote }}
+            - name: DB_SSL_CERT_PATH
+              value: {{ printf "%s/client.crt" .Values.mongodb.ssl.mountPath | quote }}
+            - name: DB_SSL_KEY_PATH
+              value: {{ printf "%s/client.key" .Values.mongodb.ssl.mountPath | quote }}
+            {{- end }}
             - name: SENTINEL_HOST
               {{- if .Values.sentinel.host }}
               value: {{ .Values.sentinel.host }}
@@ -169,8 +151,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.sentinel.secretName }}
                   key: password
-            - name: SPRING_CLOUD_BOOTSTRAP_ENABLED
-              value: 'true'
+            - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+              value: 'file:/app/config/application.yml'
       dnsPolicy: {{ .Values.dnsPolicy }}
       schedulerName: {{ .Values.schedulerName }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
@@ -183,6 +165,18 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- end }}
       volumes:
+        {{- if .Values.mongodb.ssl.enabled }}
+        - name: mongodb-ssl
+          secret:
+            secretName: {{ if .Values.certificate.mongodb.enabled }}{{ include "form-schema-provider.certificate.mongodbSecretName" . }}{{ else }}{{ .Values.mongodb.integrationSecretName }}{{ end }}
+            items:
+              - key: {{ if .Values.certificate.mongodb.enabled }}ca.crt{{ else }}cacert{{ end }}
+                path: ca.crt
+              - key: {{ if .Values.certificate.mongodb.enabled }}tls.crt{{ else }}cert{{ end }}
+                path: client.crt
+              - key: {{ if .Values.certificate.mongodb.enabled }}tls.key{{ else }}key{{ end }}
+                path: client.key
+        {{- end }}
         {{- with .Values.container.extraVolumes }}
           {{- tpl . $ | nindent 8 }}
         {{- end }}

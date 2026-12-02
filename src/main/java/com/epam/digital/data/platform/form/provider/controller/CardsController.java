@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONObject;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Slf4j
 @SecurityRequirement(name = OpenApiConfig.ACCESS_TOKEN_SECURITY_SCHEME)
 @RestController
 @Tag(description = "UI card schemas providing service", name = "card-schemas-providing-api")
@@ -88,7 +90,9 @@ public class CardsController {
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE))
       })
   public List<FormMetaDto> getCardsMetadata() {
-    return cardsService.getCardsMetaList();
+    var result = cardsService.getCardsMetaList();
+    log.info("Retrieved {} cards metadata", result.size());
+    return result;
   }
 
   @GetMapping("/{key}")

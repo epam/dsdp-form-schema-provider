@@ -1,10 +1,17 @@
 dnsWildcard: ""
 clusterName: ""
 
+certificate:
+  mongodb:
+    enabled: false
+  issuerName: ""
+
 global:
   deploymentMode: null
   deploymentStrategy: Recreate
   imagePullSecrets: []
+  drdp:
+    enabled: false
 
 image:
   pullPolicy: Always
@@ -12,6 +19,7 @@ image:
     - regcred
   repository: form-schema-provider
   tag: latest
+  digest: ""
 
 config:
   tracing:
@@ -51,25 +59,14 @@ container:
     requests: {}
   securityContext: {}
 
-dbchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
 dnsPolicy: ClusterFirst
 
-extraTrafficExcludeOutboundPorts: "6379,26379,26380,6380"
+extraTrafficExcludeOutboundPorts: ""
 
 ingress:
   enabled: true
   ingressClassName: ""
+  istioGatewayPort: 443
 
 istio:
   sidecar:
@@ -85,10 +82,31 @@ keycloak:
   realms:
     admin: admin
     mygov-biz: mygov-biz-portal
+    officerPortal: officer-portal
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: form-submission-validation
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kong
+    - podSelector:
+        matchLabels:
+          app: tekton
+  localDevelopmentIngressFrom:
+    - podSelector:
+        matchLabels:
+          istio: ingressgateway
+  extraIngressFrom: []
 
 nodeSelector: {}
 
 podSecurityContext: {}
+
+logLevel: info
 
 replicas: 1
 
@@ -110,11 +128,19 @@ serviceMonitor:
   enabled: false
   interval: 15s
   scrapePath: /actuator/prometheus
+  kiali:
+    enabled: false
+    interval: 15s
+    scrapePath: /stats/prometheus
+    port: 15090
 
 terminationGracePeriodSeconds: 30
 
 otelExporter:
   endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+jaegerTracing:
+  enabled: false
 
 mongodb:
   autoIndexCreation: true
@@ -127,3 +153,4 @@ mongodb:
     enabled: false
   ssl:
     enabled: false
+    mountPath: /opt/mongodb/ssl

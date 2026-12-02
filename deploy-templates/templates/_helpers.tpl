@@ -2,6 +2,10 @@
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{- define "form-schema-provider.certificate.mongodbSecretName" -}}
+{{- printf "%s-client-tls-mongodb" (include "form-schema-provider.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+
 {{- define "form-schema-provider.chart" }}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
@@ -40,12 +44,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.admin }}
 {{- end }}
 
+{{- define "issuer.officer-portal" -}}
+{{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal -}}
+{{- end }}
+
 {{- define "jwksUri.mygov-biz" }}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") .Values.keycloak.certificatesEndpoint }}
 {{- end }}
 
 {{- define "jwksUri.admin" }}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.admin .Values.keycloak.certificatesEndpoint }}
+{{- end }}
+
+{{- define "jwksUri.officer-portal" -}}
+{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal .Values.keycloak.certificatesEndpoint -}}
 {{- end }}
 
 {{- define "database.name" }}

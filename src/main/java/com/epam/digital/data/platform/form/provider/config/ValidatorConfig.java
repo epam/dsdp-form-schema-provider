@@ -16,11 +16,11 @@
 
 package com.epam.digital.data.platform.form.provider.config;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion.VersionFlag;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import lombok.SneakyThrows;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,16 +31,17 @@ public class ValidatorConfig {
 
   @Bean
   @SneakyThrows
-  public JsonSchema jsonSchema(
-      @Value("${validator.schema.location}") String jsonSchemaLocation,
+  public Schema jsonSchema(
+      @Value("${validator.schema.location}") String location,
       ResourceLoader resourceLoader) {
-    var resource = resourceLoader.getResource(jsonSchemaLocation);
-
-    var factory = JsonSchemaFactory
-        .builder(JsonSchemaFactory.getInstance(VersionFlag.V4))
-        .objectMapper(new JsonMapper())
-        .build();
-
-    return factory.getSchema(resource.getInputStream());
+    var resource = resourceLoader.getResource(location);
+    var registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_4);
+    return registry.getSchema(resource.getInputStream());
   }
+
+  @Bean
+  public JsonMapper jsonMapper() {
+    return JsonMapper.builder().build();
+  }
+
 }

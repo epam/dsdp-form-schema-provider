@@ -74,7 +74,7 @@ public class CardsServiceImpl implements CardsService {
     var authentication = SecurityContextHolder.getContext().getAuthentication();
     return execute(() -> repository.findByTypeAndShowOnCardListOrderByTitle(CARD_TYPE, true)).stream()
         .filter(f -> hasAccessToCard(authentication, f.getRoles()))
-        .map(f -> new FormMetaDto(f.getId(), f.getTitle()))
+        .map(f -> new FormMetaDto(f.getId(), f.getTitle(), f.getDescription(), f.getIcon()))
         .collect(Collectors.toList());
   }
 

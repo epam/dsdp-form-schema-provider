@@ -33,7 +33,7 @@ import net.minidev.json.JSONObject;
 import net.minidev.json.JSONValue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import util.TestUtils;
@@ -46,7 +46,7 @@ class FormControllerTest {
   @Autowired
   MockMvc mockMvc;
 
-  @MockBean
+  @MockitoBean
   FormSchemaProviderServiceImpl formSchemaProviderService;
 
   @Test

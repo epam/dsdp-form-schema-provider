@@ -25,16 +25,15 @@ import com.epam.digital.data.platform.form.provider.exception.FormSchemaValidati
 import com.epam.digital.data.platform.form.provider.repository.FormRepository;
 import com.epam.digital.data.platform.form.provider.service.FormSchemaProviderService;
 import com.epam.digital.data.platform.form.provider.service.FormSchemaValidationService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONObject;
 import net.minidev.json.JSONValue;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Map;
@@ -52,7 +51,7 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
 
   private final FormSchemaValidationService formSchemaValidationService;
   private final FormRepository repository;
-  private final ObjectMapper objectMapper;
+  private final JsonMapper jsonMapper;
 
   @Override
   public void saveForm(String formSchemaData) {
@@ -71,7 +70,7 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
 
   private JsonNode getFormJson(String formSchemaData) {
     try {
-      return objectMapper.readTree(formSchemaData);
+      return jsonMapper.readTree(formSchemaData);
     } catch (Exception e) {
       throw new FormSchemaDataException("Error while json parsing", e);
     }
@@ -79,7 +78,7 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
 
   private String serializeFormJson(JsonNode formSchemaJson) {
     try {
-      return objectMapper.writeValueAsString(formSchemaJson);
+      return jsonMapper.writeValueAsString(formSchemaJson);
     } catch (Exception e) {
       throw new FormSchemaDataException("Error while json serializing", e);
     }
@@ -91,6 +90,8 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
     var showOnCardList = formSchemaJson.path("showOnCardList").asBoolean();
     var title = formSchemaJson.path("title").asText();
     var roles = formSchemaJson.path("roles");
+    var icon = formSchemaJson.path("icon");
+    var description = formSchemaJson.path("description");
     var rolesList = new ArrayList<String>();
     roles.forEach(r -> rolesList.add(r.asText()));
 
@@ -101,6 +102,8 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
         .showOnCardList(showOnCardList)
         .roles(rolesList)
         .formData(serializeFormJson(formSchemaJson))
+        .description(description.isMissingNode() ? null : description.asString())
+        .icon(icon.isMissingNode() ? null : icon.asString())
         .build()));
   }
 
@@ -117,7 +120,6 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
         formSchemaData);
 
     if (!validationErrors.isEmpty()) {
-      validationErrors.values().forEach(validationError -> log.error(validationError.toString()));
       throw new FormSchemaValidationException("Form Schema is not valid.", validationErrors);
     }
   }
@@ -185,11 +187,10 @@ public class FormSchemaProviderServiceImpl implements FormSchemaProviderService 
 
   @Override
   public void deleteFormByKey(String key) {
-    try {
-      var lowercaseKey = key.toLowerCase();
-      repository.deleteById(lowercaseKey);
-    } catch (Exception e) {
-      throw new FormDataRepositoryCommunicationException("Error during storage invocation", e);
+    var lowercaseKey = key.toLowerCase();
+    long deletedCount = execute(() -> repository.deleteFormSchemaById(lowercaseKey));
+    if (deletedCount == 0) {
+      throw new FormSchemaDataException(String.format(FORM_MISSING_MESSAGE, key));
     }
   }
 

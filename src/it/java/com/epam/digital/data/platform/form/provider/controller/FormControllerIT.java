@@ -63,7 +63,7 @@ public class FormControllerIT extends BaseIT {
     performWithToken(requestBuilder, TOKEN).andExpectAll(
         status().isOk(),
         content().contentType(MediaType.APPLICATION_JSON),
-        content().json(objectMapper.writeValueAsString(formData)));
+        content().json(jsonMapper.writeValueAsString(formData)));
   }
 
   @Test
@@ -81,7 +81,7 @@ public class FormControllerIT extends BaseIT {
         .contentType(MediaType.APPLICATION_JSON), TOKEN);
 
     var updatedFormData = repository.findById(formData.getAsString("name")).get().getFormData();
-    var receivedObject = objectMapper.readValue(updatedFormData, JSONObject.class);
+    var receivedObject = jsonMapper.readValue(updatedFormData, JSONObject.class);
 
     assertThat(receivedObject.getAsString("title")).isEqualTo(newTittle);
   }

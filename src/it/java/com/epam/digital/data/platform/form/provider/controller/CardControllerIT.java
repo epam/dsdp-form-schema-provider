@@ -95,7 +95,7 @@ public class CardControllerIT extends BaseIT {
         .andExpectAll(
             status().isOk(),
             content().contentType(MediaType.APPLICATION_JSON),
-            content().json(objectMapper.writeValueAsString(cardsMetaList)));
+            content().json(jsonMapper.writeValueAsString(cardsMetaList)));
   }
 
   private void saveToRepository(JSONObject formData, Boolean showOnCardList, String schemaType) {

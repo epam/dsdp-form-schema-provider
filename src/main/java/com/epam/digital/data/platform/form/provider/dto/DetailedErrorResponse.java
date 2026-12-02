@@ -36,7 +36,7 @@ public class DetailedErrorResponse {
     return details;
   }
 
-  @JsonInclude(Include.NON_NULL)
+  @JsonInclude(Include.NON_EMPTY)
   public Map<String, ValidationError> getErrors() {
     return errors;
   }

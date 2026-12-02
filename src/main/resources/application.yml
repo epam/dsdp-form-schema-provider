@@ -10,12 +10,12 @@ spring:
     deserialization:
       fail-on-missing-creator-properties: true
       fail-on-null-creator-properties: true
-  data:
-    mongodb:
-      host: localhost:27017
-      database: form_schema_provider
-      username: "user"
-      password: "password"
+  mongodb:
+    host: localhost:27017
+    database: form_schema_provider
+    username: "user"
+    password: "password"
+    data:
       auto-index-creation: true
 
 management:
@@ -25,13 +25,16 @@ management:
         enabled: true
         fields: x-request-id
       remote-fields: x-request-id, x-access-token
-    enabled: true
     sampling:
       probability: 1.0
     propagation:
-      type: [ "w3c", "b3" ]
+      produce: ["w3c", "b3"]
+      consume: ["w3c", "b3"]
+  opentelemetry:
+    enabled: false
   endpoints:
-    enabled-by-default: false
+    access:
+      default: none
     web:
       exposure:
         include: "*"
@@ -40,24 +43,20 @@ management:
         exclude: "*"
   endpoint:
     health:
-      enabled: true
-      show-details: always
+      access: read-only
+      show-details: never
       group:
         liveness:
           include: livenessState, livenessResponseCheck
         readiness:
-          include: readinessState
-    loggers:
-      enabled: true
+          include: readinessState, mongo
     prometheus:
-      enabled: true
+      access: read-only
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
-    kafka:
-      enabled: false
 
 springdoc:
   swagger-ui:
@@ -79,10 +78,9 @@ platform:
       - /openapi
       - /v3/api-docs/**
       - /swagger-ui/**
-      - /actuator/**
-  logging:
-    aspect:
-      enabled: false
+      - /actuator/health/liveness
+      - /actuator/health/readiness
+      - /actuator/prometheus
 validator:
   schema:
     location: "classpath:schema/forms-schema.json"
@@ -98,5 +96,12 @@ logbook:
     - /swagger
   obfuscate:
     headers:
+      - authorization
+      - proxy-authorization
+      - set-cookie
       - x-access-token
       - cookie
+      - baggage
+
+logging:
+  config: classpath:log4j2-json-console.xml

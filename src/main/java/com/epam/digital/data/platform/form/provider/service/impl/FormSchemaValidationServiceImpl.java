@@ -20,17 +20,17 @@ import com.epam.digital.data.platform.form.provider.dto.DuplicateDto;
 import com.epam.digital.data.platform.form.provider.dto.ValidationError;
 import com.epam.digital.data.platform.form.provider.exception.FormSchemaValidationException;
 import com.epam.digital.data.platform.form.provider.service.FormSchemaValidationService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.ValidationMessage;
 import java.util.HashMap;
 import java.util.Map;
+
+import com.networknt.schema.Schema;
+import com.networknt.schema.Error;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @Service
@@ -38,37 +38,52 @@ public class FormSchemaValidationServiceImpl implements FormSchemaValidationServ
 
   private static final int PROPERTY_PATH_INDEX = 0;
 
-  private final JsonSchema schema;
-  private final ObjectMapper objectMapper;
+  private final Schema schema;
+  private final JsonMapper jsonMapper;
 
-  public FormSchemaValidationServiceImpl(JsonSchema schema, ObjectMapper objectMapper) {
+  public FormSchemaValidationServiceImpl(Schema schema, JsonMapper jsonMapper) {
     this.schema = schema;
-    this.objectMapper = objectMapper;
+    this.jsonMapper = jsonMapper;
   }
 
   @Override
   public Map<String, ValidationError> validate(String formSchemaData) {
     try {
-      var jsonNode = objectMapper.readTree(formSchemaData);
+      var jsonNode = jsonMapper.readTree(formSchemaData);
       var validationErrorMap = validateSchemaStructure(jsonNode);
 
       validationErrorMap.putAll(validateDuplications(formSchemaData));
 
       return validationErrorMap;
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new FormSchemaValidationException(
           "Error during form schema validation: schema is not valid", e);
     }
   }
 
-
+  /**
+   * Validates the form schema structure and returns errors mapped by the invalid field name.
+   * The field name is taken from the property for {@code required} errors, otherwise
+   * from the instance location (with the leading {@code "/"} stripped).
+   */
   private Map<String, ValidationError> validateSchemaStructure(JsonNode jsonNode) {
     var validationMessages = schema.validate(jsonNode);
     Map<String, ValidationError> validationErrorMap = new HashMap<>();
 
-    for (ValidationMessage validationMessage : validationMessages) {
-      String propertyWithError = ArrayUtils.get(validationMessage.getArguments(),
-          PROPERTY_PATH_INDEX);
+    for (Error validationMessage : validationMessages) {
+      String propertyWithError = null;
+
+      if ("required".equals(validationMessage.getKeyword())) {
+        propertyWithError = validationMessage.getProperty();
+      }
+
+      if (StringUtils.isBlank(propertyWithError)) {
+        var instanceLocation = validationMessage.getInstanceLocation();
+        if (instanceLocation != null) {
+          String fullPath = instanceLocation.toString();
+          propertyWithError = fullPath.startsWith("/") ? fullPath.substring(1) : fullPath;
+        }
+      }
 
       if (StringUtils.isNotBlank(propertyWithError)) {
         validationErrorMap.put(propertyWithError,
@@ -83,9 +98,8 @@ public class FormSchemaValidationServiceImpl implements FormSchemaValidationServ
   }
 
   private Map<String, ValidationError> validateDuplications(String formSchemaData)
-      throws JsonProcessingException {
-    var duplicateDto = objectMapper.readValue(formSchemaData, DuplicateDto.class);
+      throws JacksonException {
+    var duplicateDto = jsonMapper.readValue(formSchemaData, DuplicateDto.class);
     return duplicateDto.getMessages();
   }
-
 }

@@ -27,4 +27,6 @@ import java.util.List;
 public interface FormRepository extends MongoRepository<FormSchema, String> {
 
   List<FormSchema> findByTypeAndShowOnCardListOrderByTitle(String type, boolean showOnCardList);
+
+  long deleteFormSchemaById(String id);
 }
