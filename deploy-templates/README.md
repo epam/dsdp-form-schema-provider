@@ -51,7 +51,7 @@ form-schema-provider
 | jaegerTracing.enabled | bool | `false` |  |
 | keycloak.certificatesEndpoint | string | `"/protocol/openid-connect/certs"` |  |
 | keycloak.realms.admin | string | `"admin"` |  |
-| keycloak.realms.mygov-biz | string | `"mygov-biz-portal"` |  |
+| keycloak.realms.citizen-portal | string | `"citizen-portal"` |  |
 | keycloak.realms.officerPortal | string | `"officer-portal"` |  |
 | keycloak.url | string | `""` |  |
 | logLevel | string | `"info"` |  |

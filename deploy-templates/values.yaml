@@ -81,7 +81,7 @@ keycloak:
   url: ""
   realms:
     admin: admin
-    mygov-biz: mygov-biz-portal
+    citizen-portal: citizen-portal
     officerPortal: officer-portal
 
 networkPolicy:

@@ -4,7 +4,7 @@ metadata:
   name: {{ include "form-schema-provider.name" . }}
   namespace: {{ .Release.Namespace }}
   annotations:
-    configmap.reloader.stakater.com/reload: '{{ include "form-schema-provider.name" . }}'
+    reloader.stakater.com/auto: "true"
   labels:
     {{- include "form-schema-provider.labels" . | nindent 4 }}
 spec:
@@ -65,6 +65,10 @@ spec:
           ports:
             - containerPort: {{ .Values.service.port }}
               name: api
+          {{- with .Values.container.startupProbe }}
+          startupProbe:
+            {{- tpl . $ | nindent 12 }}
+          {{- end }}
           {{- with .Values.container.livenessProbe }}
           livenessProbe:
             {{- tpl . $ | nindent 12 }}

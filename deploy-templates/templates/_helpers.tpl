@@ -36,8 +36,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s%s%s" .Values.keycloak.url "/realms/" .Release.Namespace }}
 {{- end }}
 
-{{- define "issuer.mygov-biz" }}
-{{- printf "%s-%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") }}
+{{- define "issuer.citizen-portal" }}
+{{- printf "%s-%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "citizen-portal") }}
 {{- end }}
 
 {{- define "issuer.admin" }}
@@ -48,8 +48,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal -}}
 {{- end }}
 
-{{- define "jwksUri.mygov-biz" }}
-{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") .Values.keycloak.certificatesEndpoint }}
+{{- define "jwksUri.citizen-portal" }}
+{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "citizen-portal") .Values.keycloak.certificatesEndpoint }}
 {{- end }}
 
 {{- define "jwksUri.admin" }}

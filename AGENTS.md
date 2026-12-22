@@ -94,7 +94,7 @@ handling these headers. No Spring Security starter is included.
 ## Code Style
 
 ### Formatting
-- Java 21, 2-space indentation, max line length 120 characters.
+- Java 25, 2-space indentation, max line length 120 characters.
 - `var` and `final var` are used for local variable type inference throughout.
 - Follow Google Java Style Guide.
 
